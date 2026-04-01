@@ -1,0 +1,13 @@
+{
+  "name": "tail-payment",
+  "version": "1.0.0",
+  "description": "尾款收款页面 - 支付宝电脑网站支付",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "alipay-sdk": "^4.14.0"
+  }
+}

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>尾款支付</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #f5f0e8 0%, #e8ddd0 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04);
+    width: 100%;
+    max-width: 480px;
+    overflow: hidden;
+  }
+  .card-header {
+    background: linear-gradient(135deg, #2c2c2c 0%, #1a1a1a 100%);
+    color: #fff;
+    padding: 32px 28px 24px;
+    text-align: center;
+  }
+  .card-header h1 {
+    font-size: 22px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .card-header p {
+    font-size: 13px;
+    color: rgba(255,255,255,0.5);
+  }
+  .card-body { padding: 28px; }
+
+  /* SKU 选择 */
+  .sku-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 12px;
+    display: block;
+  }
+  .sku-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .sku-item {
+    position: relative;
+    border: 2px solid #e5e5e5;
+    border-radius: 14px;
+    padding: 16px 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    background: #fafafa;
+  }
+  .sku-item:hover { border-color: #ccc; background: #f5f5f5; }
+  .sku-item.selected {
+    border-color: #1a1a1a;
+    background: #1a1a1a;
+    color: #fff;
+  }
+  .sku-item.selected .sku-color { color: rgba(255,255,255,0.7); }
+  .sku-item.selected .sku-price { color: #f0c040; }
+  .sku-item input { display: none; }
+  .sku-color {
+    font-size: 12px;
+    color: #999;
+    margin-bottom: 4px;
+  }
+  .sku-name {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .sku-price {
+    font-size: 20px;
+    font-weight: 800;
+    color: #c0392b;
+  }
+  .sku-price::before { content: '¥'; font-size: 14px; }
+
+  /* 备注输入 */
+  .field-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 8px;
+    display: block;
+  }
+  .field-hint {
+    font-size: 12px;
+    color: #999;
+    font-weight: 400;
+  }
+  .remark-input {
+    width: 100%;
+    border: 2px solid #e5e5e5;
+    border-radius: 12px;
+    padding: 14px 16px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: inherit;
+    resize: none;
+    min-height: 80px;
+  }
+  .remark-input:focus { border-color: #1a1a1a; }
+  .remark-input::placeholder { color: #bbb; }
+
+  /* 汇总 */
+  .summary {
+    margin: 24px 0;
+    padding: 16px;
+    background: #f9f9f9;
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .summary-label { font-size: 14px; color: #666; }
+  .summary-amount {
+    font-size: 28px;
+    font-weight: 800;
+    color: #c0392b;
+  }
+  .summary-amount::before { content: '¥'; font-size: 18px; }
+
+  /* 提交按钮 */
+  .pay-btn {
+    width: 100%;
+    padding: 16px;
+    border: none;
+    border-radius: 14px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: linear-gradient(135deg, #1677ff, #0958d9);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .pay-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(22,119,255,0.3); }
+  .pay-btn:active { transform: translateY(0); }
+  .pay-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+  .pay-btn .alipay-icon {
+    width: 20px; height: 20px;
+    background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><path fill="white" d="M789.1 455.6c-17.5-5.1-36.2-10-55.9-14.6 6.4-20.1 11.3-41.5 14.3-64.1h-114v-49.5h143.2v-29.8H633.5v-75.4h-84.3v75.4H404.5v29.8h144.7v49.5h-120v29.8h229.2c-2.3 14.2-5.5 27.5-9.6 39.9-75.2-16.2-161.5-27.7-254.3-33.3l-15.2 39.3c115.3 7.1 219.2 22.7 308.8 44.4-42.8 73.2-115.5 120.8-219.6 140.8l25.5 42.2c119.2-25 203.8-82.2 253.4-170.7 42.8 12.4 78.3 25.8 105.6 40.1L789.1 455.6z"/><path fill="white" d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm251.7 643.8c-27.3 14.3-122.7 60.8-297.4 60.8-135.5 0-247.2-49.8-247.2-147.4 0-76.5 61.2-122.1 128.6-122.1 88.7 0 148 64 153.5 163.8 39.3-16.3 72.3-39.7 97.8-68.5-64.3-26.7-148.3-47.7-247.3-61.2l15.2-39.3c108.9 14.8 203 38.9 276.3 68.5 19.6-33.7 32.9-72.3 39.3-115.5H475.2V434h157.2V387h-157.2V312.6h-84.3V387H233.7v47H476v47H362c-3 22.6-7.9 44-14.3 64.1-80.3-12.9-139.5 15.8-139.5 75.8 0 73.3 76 107.4 192 107.4 156.1 0 278.7-38.2 339.1-60.5h14.4z"/></svg>') center/contain no-repeat;
+  }
+
+  /* 状态消息 */
+  .status-msg {
+    text-align: center;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    margin-top: 12px;
+    display: none;
+  }
+  .status-msg.show { display: block; }
+  .status-msg.info { background: #e6f4ff; color: #0958d9; }
+  .status-msg.success { background: #f6ffed; color: #389e0d; }
+  .status-msg.error { background: #fff2f0; color: #cf1322; }
+
+  /* 页脚 */
+  .card-footer {
+    text-align: center;
+    padding: 16px 28px 24px;
+    font-size: 12px;
+    color: #bbb;
+  }
+
+  /* 动画 */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="card-header">
+    <h1>尾款支付</h1>
+    <p>请选择商品并填写订单号后完成付款</p>
+  </div>
+
+  <div class="card-body">
+    <!-- SKU 选择 -->
+    <label class="sku-label">选择商品款式</label>
+    <div class="sku-grid" id="skuGrid">
+      <div class="sku-item" data-sku="gold-silver" data-price="300" onclick="selectSku(this)">
+        <div class="sku-color">金色</div>
+        <div class="sku-name">银芯</div>
+        <div class="sku-price">300</div>
+      </div>
+      <div class="sku-item" data-sku="gold-copper" data-price="150" onclick="selectSku(this)">
+        <div class="sku-color">金色</div>
+        <div class="sku-name">铜芯</div>
+        <div class="sku-price">150</div>
+      </div>
+      <div class="sku-item" data-sku="silver-silver" data-price="300" onclick="selectSku(this)">
+        <div class="sku-color">银色</div>
+        <div class="sku-name">银芯</div>
+        <div class="sku-price">300</div>
+      </div>
+      <div class="sku-item" data-sku="silver-copper" data-price="150" onclick="selectSku(this)">
+        <div class="sku-color">银色</div>
+        <div class="sku-name">铜芯</div>
+        <div class="sku-price">150</div>
+      </div>
+    </div>
+
+    <!-- 备注 -->
+    <label class="field-label">
+      备注信息 <span class="field-hint">（请务必填写订单号）</span>
+    </label>
+    <textarea class="remark-input" id="remarkInput" placeholder="请输入订单号，例如：DD20260402001"></textarea>
+
+    <!-- 金额汇总 -->
+    <div class="summary">
+      <span class="summary-label">应付尾款</span>
+      <span class="summary-amount" id="totalAmount">0</span>
+    </div>
+
+    <!-- 提交按钮 -->
+    <button class="pay-btn" id="payBtn" disabled onclick="submitPay()">
+      <span class="alipay-icon"></span>
+      <span id="payBtnText">请先选择商品</span>
+      <span class="spinner" id="paySpinner"></span>
+    </button>
+
+    <!-- 状态消息 -->
+    <div class="status-msg" id="statusMsg"></div>
+  </div>
+
+  <div class="card-footer">
+    付款后如有问题，请联系客服
+  </div>
+</div>
+
+<script>
+let selectedSku = null;
+let selectedPrice = 0;
+
+function selectSku(el) {
+  document.querySelectorAll('.sku-item').forEach(item => item.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedSku = el.dataset.sku;
+  selectedPrice = parseInt(el.dataset.price);
+  document.getElementById('totalAmount').textContent = selectedPrice;
+  updateBtn();
+}
+
+function updateBtn() {
+  const btn = document.getElementById('payBtn');
+  const text = document.getElementById('payBtnText');
+  const remark = document.getElementById('remarkInput').value.trim();
+
+  if (!selectedSku) {
+    btn.disabled = true;
+    text.textContent = '请先选择商品';
+  } else if (!remark) {
+    btn.disabled = true;
+    text.textContent = '请填写订单号';
+  } else {
+    btn.disabled = false;
+    text.textContent = `支付宝付款 ¥${selectedPrice}`;
+  }
+}
+
+document.getElementById('remarkInput').addEventListener('input', updateBtn);
+
+function showStatus(msg, type) {
+  const el = document.getElementById('statusMsg');
+  el.textContent = msg;
+  el.className = `status-msg show ${type}`;
+}
+
+function setLoading(loading) {
+  const btn = document.getElementById('payBtn');
+  const text = document.getElementById('payBtnText');
+  const spinner = document.getElementById('paySpinner');
+  btn.disabled = loading;
+  spinner.style.display = loading ? 'block' : 'none';
+  if (loading) {
+    text.textContent = '正在创建订单…';
+  } else {
+    updateBtn();
+  }
+}
+
+async function submitPay() {
+  const remark = document.getElementById('remarkInput').value.trim();
+  if (!selectedSku || !remark) return;
+
+  setLoading(true);
+  showStatus('正在创建支付订单，请稍候…', 'info');
+
+  try {
+    const resp = await fetch('/api/pay/create', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sku: selectedSku,
+        price: selectedPrice,
+        remark: remark,
+      }),
+    });
+    const data = await resp.json();
+    if (!data.ok) throw new Error(data.error || '创建订单失败');
+
+    showStatus('请在弹出的页面中完成支付宝付款', 'info');
+    window.open(data.payUrl, '_blank');
+
+    // 轮询订单状态
+    const orderId = data.outTradeNo;
+    let pollCount = 0;
+    const timer = setInterval(async () => {
+      pollCount++;
+      if (pollCount > 180) {
+        clearInterval(timer);
+        showStatus('支付超时，请刷新页面重试', 'error');
+        setLoading(false);
+        return;
+      }
+      try {
+        const sr = await fetch(`/api/pay/status?order=${encodeURIComponent(orderId)}`);
+        const sd = await sr.json();
+        if (sd.status === 'paid') {
+          clearInterval(timer);
+          showStatus('✅ 支付成功！感谢您的付款', 'success');
+          document.getElementById('payBtnText').textContent = '✅ 已支付成功';
+          document.getElementById('paySpinner').style.display = 'none';
+          document.getElementById('payBtn').disabled = true;
+        }
+      } catch(e) {}
+    }, 1000);
+  } catch(err) {
+    showStatus(err.message || '下单失败，请重试', 'error');
+    setLoading(false);
+  }
+}
+
+// 检查支付宝回跳
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('paid') === '1') {
+    window.history.replaceState({}, '', window.location.pathname);
+    showStatus('✅ 支付成功！感谢您的付款', 'success');
+  }
+})();
+</script>
+
+</body>
+</html>
